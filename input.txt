@@ -1,0 +1,15 @@
+D T
+S T
+D T
+
+D T
+S T
+D T
+
+D T
+S T
+D T
+
+D T T T T T T T
+S T
+D T
