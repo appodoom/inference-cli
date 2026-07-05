@@ -26,7 +26,7 @@ Once the installation is complete, repeat **Step 1** to verify that Python was i
 
 ## Step 3: Download the project
 
-1. Click the green **Code** button on this page.
+1. Click the green **Code** button on https://github.com/appodoom/inference-cli.
 2. Select **Download ZIP**.
 3. Once the download finishes, extract the ZIP file to your Desktop (or any location you prefer).
 
