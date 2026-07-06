@@ -73,7 +73,7 @@ Example:
 D T P
 ```
 
-contains three hits.
+This contains three hits.
 
 ---
 
@@ -89,13 +89,13 @@ Examples:
 D T
 ```
 
-represents a beat divided into two equal subdivisions.
+This represents a beat divided into two equal subdivisions.
 
 ```text
 D T T
 ```
 
-represents a triplet beat.
+This represents a triplet beat.
 
 ---
 
@@ -129,13 +129,13 @@ The inference pipeline consists of three stages.
 
 At startup, the program reads `input.txt` and converts the notation into model tokens.
 
-For example,
+For example:
 
 ```text
 D T
 ```
 
-becomes
+becomes:
 
 ```text
 <SOB>
@@ -145,11 +145,11 @@ HIT_OTA
 <EOB>
 ```
 
-where
+where:
 
-* `<SOB>` denotes the start of a beat,
-* `SUBD_2` specifies that the beat contains two subdivisions,
-* `HIT_D` and `HIT_OTA` encode the percussion hits,
+* `<SOB>` denotes the start of a beat.
+* `SUBD_2` specifies that the beat contains two subdivisions.
+* `HIT_D` and `HIT_OTA` encode the percussion hits.
 * `<EOB>` marks the end of the beat.
 
 Empty lines generate cycle boundary markers:
@@ -159,12 +159,12 @@ Empty lines generate cycle boundary markers:
 <SOC>
 ```
 
-where
+where:
 
-* `<EOC>` = End of Cycle,
-* `<SOC>` = Start of Cycle.
+* `<EOC>` means End of Cycle.
+* `<SOC>` means Start of Cycle.
 
-The pretrained checkpoint (`best.pt`) is then loaded into the custom decoder-only GPT architecture.
+The pretrained checkpoint, `best.pt`, is then loaded into the custom decoder-only GPT architecture.
 
 ---
 
@@ -172,52 +172,44 @@ The pretrained checkpoint (`best.pt`) is then loaded into the custom decoder-onl
 
 The token sequence is fed into the GPT model.
 
-For each token, the input representation is computed as
+For each token, the model builds an input representation by combining several embedding sources:
 
-[
-\mathbf{x}
-==========
+* the learned token embedding,
+* the token-type embedding,
+* the fixed sinusoidal positional embedding,
+* the beat-local subdivision-position embedding,
+* the cycle-level beat-index embedding.
 
-\mathbf{E}*{\mathrm{token}}
-+
-\mathbf{E}*{\mathrm{type}}
-+
-\mathbf{PE}*{\mathrm{sinusoidal}}
-+
-\mathbf{E}*{\mathrm{beat\ position}}
-\cdot
-\mathbb{I}*{\mathrm{hit}}
-+
-\mathbf{E}*{\mathrm{beat\ index}}
-]
+The learned token embedding represents the identity of the current token, such as `HIT_D`, `SUBD_2`, `<SOB>`, or `<EOC>`.
 
-where
+The token-type embedding helps the model distinguish between different categories of tokens, such as structural markers, subdivision tokens, and hit tokens.
 
-* (\mathbf{E}_{\mathrm{token}}) is the learned token embedding,
-* (\mathbf{E}_{\mathrm{type}}) distinguishes structural token types,
-* (\mathbf{PE}_{\mathrm{sinusoidal}}) is the fixed positional encoding,
-* (\mathbf{E}_{\mathrm{beat\ position}}) identifies the subdivision index within the current beat,
-* (\mathbf{E}_{\mathrm{beat\ index}}) identifies the beat position within the cycle,
-* (\mathbb{I}_{\mathrm{hit}}) ensures that beat-position embeddings are applied only to hit tokens.
+The sinusoidal positional embedding gives the model information about the absolute position of the token in the full sequence.
 
-The transformer predicts the probability distribution of the next token.
+The beat-local subdivision-position embedding tells the model where a hit occurs inside its beat. For example, in a beat with three subdivisions, it helps distinguish the first hit from the second and third hits.
+
+This beat-local embedding is applied only to hit tokens, not to structural tokens such as `<SOB>`, `<EOB>`, `<SOC>`, or `<EOC>`.
+
+The cycle-level beat-index embedding tells the model which beat of the cycle it is currently processing. This helps the model preserve larger rhythmic structure across repeating cycles.
+
+After building this combined representation, the transformer predicts the probability distribution of the next token.
 
 Sampling is controlled by the configuration parameters in `settings.py`.
 
 ### Temperature
 
-Controls prediction randomness.
+Temperature controls prediction randomness.
 
 * Higher values produce more diverse rhythms.
 * Lower values produce more deterministic outputs.
 
 ### Top-K
 
-Only the (K) highest-probability tokens remain eligible for sampling.
+Top-K sampling keeps only the K most likely next-token predictions and samples from that reduced set.
 
-### Top-P (Nucleus Sampling)
+### Top-P
 
-Only the smallest set of tokens whose cumulative probability exceeds (P) is retained.
+Top-P, also called nucleus sampling, keeps the smallest group of likely tokens whose combined probability passes the chosen threshold.
 
 Each sampled token is appended to the input sequence, and generation continues until the requested number of output cycles has been produced.
 
@@ -229,7 +221,7 @@ The generated token stream is first validated.
 
 Every subdivision declaration must be consistent.
 
-For example,
+For example:
 
 ```text
 SUBD_3
@@ -237,26 +229,26 @@ SUBD_3
 
 must always be followed by exactly three hit tokens.
 
-The validated sequence is then compiled into an intermediate `.derbake` representation consisting of
+The validated sequence is then compiled into an intermediate `.derbake` representation consisting of:
 
-1. Overall tempo (BPM),
-2. Beat-wise tempo array,
-3. Skeleton percussion track,
-4. Subdivision variation track.
+1. overall tempo in BPM,
+2. beat-wise tempo array,
+3. skeleton percussion track,
+4. subdivision variation track.
 
 The synthesis engine preloads all recorded percussion samples into memory.
 
-For every subdivision, the duration in samples is computed as
+For every subdivision, the engine computes the duration of one subdivision slice using the sample rate, the tempo, and the subdivision value.
 
-[
-\text{Slice Samples}
-====================
+In simple terms:
 
-\frac{60 \times \text{Sample Rate}}
-{\text{Tempo} \times \text{Subdivision}}
-]
+```text
+slice length in samples = one minute of audio samples / number of subdivision slices per minute
+```
 
-Each sample is
+This means the slice becomes shorter when the tempo is faster or when the beat has more subdivisions.
+
+Each sample is then:
 
 * scaled according to its amplitude,
 * smoothly faded using a cosine window,
@@ -303,10 +295,10 @@ TEMPO = 120.0
 
 ### Audio Parameters
 
-| Parameter | Description                             |
-| --------- | --------------------------------------- |
-| `AMP`     | Global output amplitude multiplier.     |
-| `TEMPO`   | Output tempo in beats per minute (BPM). |
+| Parameter | Description                         |
+| --------- | ----------------------------------- |
+| `AMP`     | Global output amplitude multiplier. |
+| `TEMPO`   | Output tempo in beats per minute.   |
 
 ---
 
@@ -325,20 +317,20 @@ Install the required dependencies.
 pip install -r requirements.txt
 ```
 
-Copy the pretrained checkpoint (`best.pt`) into the project root directory.
+Copy the pretrained checkpoint, `best.pt`, into the project root directory.
 
-Finally, execute
+Finally, execute:
 
 ```bash
 python3 main.py
 ```
 
-The program will
+The program will:
 
 1. parse the rhythm in `input.txt`,
 2. tokenize the notation,
 3. generate new rhythmic continuations,
-4. synthesize the generated rhythm, and
+4. synthesize the generated rhythm,
 5. produce the following output files:
 
 * `input.wav`
