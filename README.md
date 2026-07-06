@@ -1,134 +1,346 @@
 # Large Percussion Model (LPM) Inference CLI
 
-An autoregressive rhythm generation and synthesis engine. This repository loads a pre-trained custom Generative Pre-trained Transformer (GPT) model tailored for musical structure, generates rhythm continuations based on a seed pattern, and synthesizes the resulting notation into high-quality `.wav` audio files using recorded sample libraries.
+An autoregressive rhythm generation and synthesis engine. This repository loads a pre-trained custom Generative Pre-trained Transformer (GPT) model designed for musical structure, generates rhythm continuations from a user-provided seed pattern, and synthesizes the generated notation into high-quality `.wav` audio files using recorded percussion samples.
 
 ---
 
-## Features
+# Features
 
-* **Custom GPT Architecture**: Designed with specialized musical embeddings (sinusoidal position, beat-level subdivision position, and cycle-level beat index) to preserve periodic rhythmic structures.
-* **Autoregressive Generation**: Seeded continuation using Temperature, Top-K, and Top-P (Nucleus) sampling configurations.
-* **Text-Based Rhythm Notation**: Simple, intuitive Domain-Specific Language (DSL) for writing percussion patterns, utilizing cycles, beats, and subdivisions.
-* **Sample-Based Audio Synthesis Engine**: Pre-loads WAV sound samples, performs cosine cross-fades to prevent transients/clicks, and overlays skeleton and subdivision variation layers to render output tracks.
-
----
-
-## Repository Structure
-
-```
-inference-cli/
-├── README.md              # Technical overview and documentation (this file).
-├── SETUP.md               # Quickstart guide for setting up virtual environments.
-├── requirements.txt       # Python package dependencies (PyTorch, librosa, soundfile).
-├── settings.py            # Hyperparameters for generation and synthesis.
-├── input.txt              # Text input containing the seed rhythm.
-├── main.py                # Pipeline orchestrator (generation loop -> synthesis).
-├── model.py               # GPT model architecture definition and checkpoint loading.
-├── rhythm_parser.py       # Syntax tokenization and normalization into .derbake representation.
-├── audio_synthesis.py     # Multi-track audio synthesis and sample overlay engine.
-└── sounds/                # Raw audio directories (doums, taks, tiks, pa2s, silence).
-```
+* **Custom GPT Architecture** incorporating specialized musical embeddings, including sinusoidal positional embeddings, beat-local subdivision embeddings, and beat-index embeddings to preserve periodic rhythmic structure.
+* **Autoregressive Rhythm Generation** with configurable Temperature, Top-K, and Top-P (Nucleus) sampling.
+* **Text-Based Rhythm Notation**, providing a simple domain-specific language (DSL) for writing percussion rhythms using cycles, beats, and subdivisions.
+* **Sample-Based Audio Synthesis Engine**, which preloads WAV samples, performs cosine cross-fading to remove clicks and transients, and renders realistic percussion performances.
 
 ---
 
-## Rhythmic Script Notation
+# Repository Structure
 
-The CLI parses input from `input.txt` using a simple syntax representing Middle Eastern percussion rhythms:
-
-### 1. Hit Mappings
-* `D` $\rightarrow$ Doum (low-pitched bass hit)
-* `T` $\rightarrow$ Tak / OTA (high-pitched rim hit)
-* `S` $\rightarrow$ Silence / Rest
-* `P` $\rightarrow$ Pa2 (slap/choke hit)
-
-### 2. Time Division Hierarchy
-* **Hits**: Mapped characters separated by spaces (e.g. `D T` represents two hits).
-* **Beats**: Represented by a single line of text. The number of hits on a line determines its subdivision (`SUBD_x`). For example, `D T T` is a triplet beat.
-* **Cycles**: Groups of beats separated by one or more empty lines. Each cycle ends with an `<EOC>` (End of Cycle) token.
-
-#### Example Notation (`input.txt`):
 ```text
-D T       
-S T       
-D T       
-          
-D T T T   
+inference-cli/
+├── README.md
+├── SETUP.md
+├── requirements.txt
+├── settings.py
+├── input.txt
+├── main.py
+├── model.py
+├── rhythm_parser.py
+├── audio_synthesis.py
+└── sounds/
 ```
 
----
-
-## System Mechanics
-
-The generation and synthesis pipeline follows three main phases:
-
-### 1. Tokenization & Loading
-* On startup, the CLI reads `input.txt` and tokenizes it. Characters are translated into structural tokens:
-  `D T` $\rightarrow$ `['<SOB>', 'SUBD_2', 'HIT_D', 'HIT_OTA', '<EOB>']`.
-* Cycle boundaries (empty lines) add `<EOC>` and `<SOC>` markers.
-* The pre-trained weights from `best.pt` are loaded into a customized decoder-only GPT model.
-
-### 2. Autoregressive Inference Loop
-* The tokenized input is passed into the model.
-* The GPT model maps token IDs to several embedding layers:
-  $$\mathbf{x} = \mathbf{E}_{\text{token}} + \mathbf{E}_{\text{type}} + \mathbf{PE}_{\text{sinusoidal}} + (\mathbf{E}_{\text{beat\_pos}} \cdot \mathbb{I}_{\text{hit}}) + \mathbf{E}_{\text{beat\_idx}}$$
-  * $\mathbf{E}_{\text{beat\_pos}}$ tracks the subdivision index (e.g., first hit, second hit, or third hit in the beat).
-  * $\mathbf{E}_{\text{beat\_idx}}$ tracks the absolute beat index in the cycle (e.g., first beat, twelfth beat).
-* The model predicts the next token distribution. Sampling configurations (`settings.py`) are applied:
-  * **Temperature**: Controls prediction randomness.
-  * **Top-K**: Restricts next-token choices to the top $K$ logits.
-  * **Top-P**: Restricts choices to the smallest set whose cumulative probability exceeds $P$.
-* The generated tokens are appended back to the input, and the loop repeats until the requested number of cycles (`NUMBER_OF_OUTPUT_CYCLES`) have terminated with `<EOC>`.
-
-### 3. Audio Synthesis
-* The token streams are validated for syntax matching (each `SUBD_x` must have exactly $x$ subsequent hits).
-* Tokens are compiled into an intermediate `.derbake` representation consisting of:
-  * **Line 1**: Base tempo (BPM).
-  * **Line 2**: Array of tempo values per beat.
-  * **Line 3**: Skeleton track containing delays and cue markers (silence-filled by default).
-  * **Line 4**: Variations track containing subdivision hits, amplitudes, and durations.
-* The synthesis module pre-loads sample clips from the `sounds/` subdirectories into memory.
-* It computes the sample length for each subdivision slice:
-  $$\text{slice\_samples} = \frac{60 \times \text{sample\_rate}}{\text{tempo} \times \text{subdivision}}$$
-* Sound samples are faded with a cosine window to remove clicking artifacts, scaled by amplitude, and added to the output array.
-* The outputs are exported as three `.wav` files:
-  * `input.wav`: The original seed rhythm.
-  * `output.wav`: The generated continuation only.
-  * `inputoutput.wav`: The combined seed and continuation.
+| File                 | Description                             |
+| -------------------- | --------------------------------------- |
+| `README.md`          | Technical documentation.                |
+| `SETUP.md`           | Environment setup guide.                |
+| `requirements.txt`   | Python dependencies.                    |
+| `settings.py`        | Generation and synthesis configuration. |
+| `input.txt`          | User-provided seed rhythm.              |
+| `main.py`            | Main inference and synthesis pipeline.  |
+| `model.py`           | GPT architecture and checkpoint loader. |
+| `rhythm_parser.py`   | Rhythm parser and tokenizer.            |
+| `audio_synthesis.py` | Sample-based synthesis engine.          |
+| `sounds/`            | Recorded percussion sample library.     |
 
 ---
 
-## Configuration (`settings.py`)
+# Rhythmic Script Notation
 
-Modify `settings.py` to tune the generation behavior and audio parameters:
+The CLI reads rhythmic patterns from `input.txt`.
+
+## Hit Symbols
+
+| Symbol | Meaning             |
+| ------ | ------------------- |
+| `D`    | Doum (bass hit)     |
+| `T`    | Tak / OTA (rim hit) |
+| `P`    | Pa2 (slap hit)      |
+| `S`    | Silence (rest)      |
+
+---
+
+## Time Hierarchy
+
+The notation is organized into three hierarchical levels.
+
+### Hits
+
+Hits are separated by spaces.
+
+Example:
+
+```text
+D T P
+```
+
+contains three hits.
+
+---
+
+### Beats
+
+Each line represents one beat.
+
+The number of hits on a line determines its subdivision.
+
+Examples:
+
+```text
+D T
+```
+
+represents a beat divided into two equal subdivisions.
+
+```text
+D T T
+```
+
+represents a triplet beat.
+
+---
+
+### Cycles
+
+Cycles are separated by one or more empty lines.
+
+Each completed cycle corresponds to an End-of-Cycle token during tokenization.
+
+Example:
+
+```text
+D T
+S T
+D T
+
+D T T T
+```
+
+The first three beats belong to the first cycle, while the final beat belongs to the second cycle.
+
+---
+
+# System Pipeline
+
+The inference pipeline consists of three stages.
+
+---
+
+## Stage 1 — Tokenization and Model Loading
+
+At startup, the program reads `input.txt` and converts the notation into model tokens.
+
+For example,
+
+```text
+D T
+```
+
+becomes
+
+```text
+<SOB>
+SUBD_2
+HIT_D
+HIT_OTA
+<EOB>
+```
+
+where
+
+* `<SOB>` denotes the start of a beat,
+* `SUBD_2` specifies that the beat contains two subdivisions,
+* `HIT_D` and `HIT_OTA` encode the percussion hits,
+* `<EOB>` marks the end of the beat.
+
+Empty lines generate cycle boundary markers:
+
+```text
+<EOC>
+<SOC>
+```
+
+where
+
+* `<EOC>` = End of Cycle,
+* `<SOC>` = Start of Cycle.
+
+The pretrained checkpoint (`best.pt`) is then loaded into the custom decoder-only GPT architecture.
+
+---
+
+## Stage 2 — Autoregressive Generation
+
+The token sequence is fed into the GPT model.
+
+For each token, the input representation is computed as
+
+[
+\mathbf{x}
+==========
+
+\mathbf{E}*{\mathrm{token}}
++
+\mathbf{E}*{\mathrm{type}}
++
+\mathbf{PE}*{\mathrm{sinusoidal}}
++
+\mathbf{E}*{\mathrm{beat\ position}}
+\cdot
+\mathbb{I}*{\mathrm{hit}}
++
+\mathbf{E}*{\mathrm{beat\ index}}
+]
+
+where
+
+* (\mathbf{E}_{\mathrm{token}}) is the learned token embedding,
+* (\mathbf{E}_{\mathrm{type}}) distinguishes structural token types,
+* (\mathbf{PE}_{\mathrm{sinusoidal}}) is the fixed positional encoding,
+* (\mathbf{E}_{\mathrm{beat\ position}}) identifies the subdivision index within the current beat,
+* (\mathbf{E}_{\mathrm{beat\ index}}) identifies the beat position within the cycle,
+* (\mathbb{I}_{\mathrm{hit}}) ensures that beat-position embeddings are applied only to hit tokens.
+
+The transformer predicts the probability distribution of the next token.
+
+Sampling is controlled by the configuration parameters in `settings.py`.
+
+### Temperature
+
+Controls prediction randomness.
+
+* Higher values produce more diverse rhythms.
+* Lower values produce more deterministic outputs.
+
+### Top-K
+
+Only the (K) highest-probability tokens remain eligible for sampling.
+
+### Top-P (Nucleus Sampling)
+
+Only the smallest set of tokens whose cumulative probability exceeds (P) is retained.
+
+Each sampled token is appended to the input sequence, and generation continues until the requested number of output cycles has been produced.
+
+---
+
+## Stage 3 — Audio Synthesis
+
+The generated token stream is first validated.
+
+Every subdivision declaration must be consistent.
+
+For example,
+
+```text
+SUBD_3
+```
+
+must always be followed by exactly three hit tokens.
+
+The validated sequence is then compiled into an intermediate `.derbake` representation consisting of
+
+1. Overall tempo (BPM),
+2. Beat-wise tempo array,
+3. Skeleton percussion track,
+4. Subdivision variation track.
+
+The synthesis engine preloads all recorded percussion samples into memory.
+
+For every subdivision, the duration in samples is computed as
+
+[
+\text{Slice Samples}
+====================
+
+\frac{60 \times \text{Sample Rate}}
+{\text{Tempo} \times \text{Subdivision}}
+]
+
+Each sample is
+
+* scaled according to its amplitude,
+* smoothly faded using a cosine window,
+* mixed into the output waveform.
+
+Finally, three audio files are generated:
+
+| File              | Description                                         |
+| ----------------- | --------------------------------------------------- |
+| `input.wav`       | Synthesized seed rhythm.                            |
+| `output.wav`      | Generated continuation only.                        |
+| `inputoutput.wav` | Seed rhythm followed by the generated continuation. |
+
+---
+
+# Configuration (`settings.py`)
+
+The behavior of both generation and synthesis can be modified by editing `settings.py`.
 
 ```python
 # Generation Parameters
-TEMPERATURE = 1.0               # Higher values increase creativity; lower values force predictability.
-TOP_K = 3                       # Restrict next-token choices to top K logits.
-TOP_P = None                    # Restrict choices to a cumulative probability threshold (e.g., 0.9).
-DO_SAMPLE = True                # Enable sampling (if False, uses greedy decoding/ArgMax).
-NUMBER_OF_OUTPUT_CYCLES = 20    # Number of cycles to generate.
-CHECKPOINT = "./best.pt"        # Checkpoint path of the trained model.
+TEMPERATURE = 1.0
+TOP_K = 3
+TOP_P = None
+DO_SAMPLE = True
+NUMBER_OF_OUTPUT_CYCLES = 20
+CHECKPOINT = "./best.pt"
 
 # Audio Parameters
-AMP = 1.5                       # Amplitude gain multiplier for synthesis.
-TEMPO = 120.0                   # Output beats-per-minute (BPM).
+AMP = 1.5
+TEMPO = 120.0
 ```
+
+### Generation Parameters
+
+| Parameter                 | Description                                                        |
+| ------------------------- | ------------------------------------------------------------------ |
+| `TEMPERATURE`             | Controls sampling randomness.                                      |
+| `TOP_K`                   | Restricts sampling to the top K predictions.                       |
+| `TOP_P`                   | Enables nucleus sampling.                                          |
+| `DO_SAMPLE`               | Enables stochastic decoding. If disabled, greedy decoding is used. |
+| `NUMBER_OF_OUTPUT_CYCLES` | Number of rhythm cycles to generate.                               |
+| `CHECKPOINT`              | Path to the pretrained model weights.                              |
+
+### Audio Parameters
+
+| Parameter | Description                             |
+| --------- | --------------------------------------- |
+| `AMP`     | Global output amplitude multiplier.     |
+| `TEMPO`   | Output tempo in beats per minute (BPM). |
 
 ---
 
-## Setup and Execution
+# Setup
 
-Quickstart commands:
+Create and activate a virtual environment.
 
 ```bash
-# Create and activate environment
 python3 -m venv .venv
 source .venv/bin/activate
+```
 
-# Install dependencies
+Install the required dependencies.
+
+```bash
 pip install -r requirements.txt
+```
 
-# Place the model checkpoint named "best.pt" in the root directory, then run:
+Copy the pretrained checkpoint (`best.pt`) into the project root directory.
+
+Finally, execute
+
+```bash
 python3 main.py
 ```
+
+The program will
+
+1. parse the rhythm in `input.txt`,
+2. tokenize the notation,
+3. generate new rhythmic continuations,
+4. synthesize the generated rhythm, and
+5. produce the following output files:
+
+* `input.wav`
+* `output.wav`
+* `inputoutput.wav`
