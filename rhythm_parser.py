@@ -194,15 +194,15 @@ def build_tempo_lines(num_beats: int, tempo: float) -> Tuple[str, str]:
     return line1, line2
 
 
-def build_variations_line(beats: List[Tuple[int, List[str]]], amp: float) -> str:
+def build_variations_line(beats: List[Tuple[int, List[str]]], volume: float) -> str:
     parts: List[str] = []
-    amp_tok = f"AMP_{amp}"
+    volume_token = f"AMP_{volume}"
 
     for subd, hits in beats:
         parts.append(f"SUBD_{subd}")
         for h in hits:
             parts.append(h)
-            parts.append(amp_tok)
+            parts.append(volume_token)
 
     return " ".join(parts)
 

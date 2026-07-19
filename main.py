@@ -68,7 +68,7 @@ def main(tokens):
         dev=SKELETON_DEV,
     )
 
-    variations_line = build_variations_line(beats, AMP)
+    variations_line = build_variations_line(beats, VOLUME)
 
     DERBAKE_FILE_CONTENT = "\n".join([line1, line2, skeleton_line, variations_line]) + "\n",
 

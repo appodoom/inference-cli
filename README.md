@@ -156,7 +156,7 @@ DO_SAMPLE = True
 NUMBER_OF_OUTPUT_CYCLES = 20
 CHECKPOINT = "./best.pt"
 
-AMP = 1.5
+VOLUME = 1.5
 TEMPO = 120.0
 ```
 
