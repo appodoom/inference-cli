@@ -63,7 +63,7 @@ If everything worked correctly, your terminal prompt should now begin with:
 With the virtual environment activated, run:
 
 ```bash
-pip3 install -r requirements.txt
+pip3 install numpy==2.4.6 torch==2.12.1 librosa==0.11.0 soundfile==0.13.1
 ```
 
 This may take a few minutes depending on your internet connection.

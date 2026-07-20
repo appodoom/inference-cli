@@ -19,7 +19,7 @@ An autoregressive derbake rhythm generation and synthesis engine. This repositor
 inference-cli/
 ├── README.md
 ├── SETUP.md
-├── requirements.txt
+├── requirements-cpu.txt
 ├── settings.py
 ├── input.txt
 ├── main.py
@@ -33,7 +33,7 @@ inference-cli/
 |------|-------------|
 | `README.md` | Technical documentation. |
 | `SETUP.md` | Environment setup guide. |
-| `requirements.txt` | Python dependencies. |
+| `requirements-cpu.txt` | Windows and Linux CPU-only Python dependencies. |
 | `settings.py` | Generation and synthesis configuration. |
 | `input.txt` | User-provided seed rhythm. |
 | `main.py` | Main inference and synthesis pipeline. |
@@ -167,7 +167,7 @@ TEMPO = 120.0
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-cpu.txt
 python3 main.py
 ```
 

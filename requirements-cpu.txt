@@ -1,0 +1,6 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+numpy==2.4.6
+torch==2.12.1+cpu
+librosa==0.11.0
+soundfile==0.13.1
